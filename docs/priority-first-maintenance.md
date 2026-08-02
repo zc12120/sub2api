@@ -17,4 +17,12 @@ image is published.
 
 Do not use the 1Panel application's official update button for this service:
 it replaces the custom image with an unpatched upstream image. Update the
-custom image through the VPS maintenance command instead.
+custom image through the VPS maintenance command instead:
+
+```sh
+/usr/local/sbin/update-sub2api-priority-first
+```
+
+The VPS command is installed from `deploy/priority-first-update.sh`. It pulls
+the custom image, recreates only the Sub2API container, verifies `/health`, and
+restores the prior image automatically if the health check fails.
