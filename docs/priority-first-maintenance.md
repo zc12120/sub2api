@@ -9,15 +9,15 @@ OpenAI legacy scheduler to use account priority as a hard first-order rule:
 3. Prefer a sticky account only inside that priority bucket.
 4. Use upstream rate, load, and LRU as later tie-breakers.
 
-The `build-priority-first.yml` workflow tests this behavior and publishes the
-custom image. `sync-priority-first.yml` checks upstream weekly, rebases the
-small patch onto a newer release, tests it, and publishes only when the rebase
-and tests pass. A merge conflict or failed test stops the update before an
-image is published.
+This fork intentionally has no custom GitHub Actions for image publishing or
+upstream synchronization. Future upgrades are manual: start from the chosen
+upstream release, reapply this small scheduler patch, run the tests, and build
+and publish a replacement image only when you choose to do so.
 
 Do not use the 1Panel application's official update button for this service:
-it replaces the custom image with an unpatched upstream image. Update the
-custom image through the VPS maintenance command instead:
+it replaces the custom image with an unpatched upstream image. After manually
+building and publishing a replacement priority-first image, update the VPS
+through this maintenance command:
 
 ```sh
 /usr/local/sbin/update-sub2api-priority-first
