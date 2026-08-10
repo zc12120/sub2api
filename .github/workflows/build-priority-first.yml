@@ -1,0 +1,69 @@
+name: Build priority-first image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: priority-first-image
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/sub2api
+
+jobs:
+  test-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: priority-first-sticky
+          fetch-depth: 0
+
+      - name: Resolve upstream version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+          if [[ ! "$upstream_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid upstream tag: $upstream_tag" >&2
+            exit 1
+          fi
+          echo "tag=$upstream_tag" >> "$GITHUB_OUTPUT"
+          echo "image_version=${upstream_tag#v}-priority-first" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run scheduler regression tests
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src/backend golang:1.26.5-alpine
+          sh -ec 'go test ./internal/service -run
+          "TestOpenAISelectAccount(ForModelWithExclusions_PriorityPrecedesSticky|WithLoadAwareness_(PriorityPrecedesSticky|StickyWinsWithinSamePriority|StickyUnschedulableClearsSession))$"
+          -count=1'
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:priority-first
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.image_version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.version.outputs.commit }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.image_version }}
+            COMMIT=${{ steps.version.outputs.commit }}-priority-first
+          cache-from: type=gha,scope=priority-first
+          cache-to: type=gha,mode=max,scope=priority-first
