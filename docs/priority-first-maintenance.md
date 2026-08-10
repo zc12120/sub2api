@@ -20,6 +20,8 @@ on the `priority-first-sticky` branch. The workflow reruns the scheduler
 regression tests, verifies that the recorded upstream tag is part of the
 branch, and publishes `priority-first`, `<version>-priority-first`, and
 immutable commit tags to GHCR. Ordinary pushes do not run this workflow.
+The known `0.1.170-priority-first` rollback baseline remains pinned to its
+original immutable image digest.
 
 Do not use the 1Panel application's official update button for this service:
 it replaces the custom image with an unpatched upstream image. After manually
