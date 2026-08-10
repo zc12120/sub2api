@@ -29,9 +29,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          upstream_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+          upstream_tag="$(tr -d '\r\n' < .github/priority-first-upstream-version)"
           if [[ ! "$upstream_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid upstream tag: $upstream_tag" >&2
+            exit 1
+          fi
+          git fetch --force --no-tags https://github.com/Wei-Shaw/sub2api.git \
+            "refs/tags/$upstream_tag:refs/tags/$upstream_tag"
+          if ! git merge-base --is-ancestor "$upstream_tag^{commit}" HEAD; then
+            echo "$upstream_tag is not part of the priority-first branch" >&2
             exit 1
           fi
           echo "tag=$upstream_tag" >> "$GITHUB_OUTPUT"
